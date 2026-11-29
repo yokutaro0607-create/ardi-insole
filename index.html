@@ -152,13 +152,17 @@ async function connect(side){
  const err=document.getElementById("err"); err.textContent="";
  if(!navigator.bluetooth){err.textContent="このブラウザはWeb Bluetooth非対応です（iPhoneはBluefyを使ってください）";return;}
  try{
-  document.getElementById("st_"+side).textContent="さがしています…（インソールを踏んで起こしてください）";
-  // ardi だけを名前（ardi…）／サービス（NUS）で絞って表示＝一覧に ardi_S_... だけ出す
-  const dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:"ardi"},{services:[NUS]}],optionalServices:[NUS]});
+  document.getElementById("st_"+side).textContent="さがしています…（一覧を開いたままインソールを踏んで起こす）";
+  // ardi は名前を電波に乗せないので近くの機器をすべて表示。選んだあとインソールか自動判定する。
+  const dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[NUS]});
   const btn=document.getElementById(side==="left"?"bL":"bR");
   document.getElementById("st_"+side).textContent="接続中…";
   const server=await dev.gatt.connect();
-  const svc=await server.getPrimaryService(NUS);
+  let svc;
+  try{ svc=await server.getPrimaryService(NUS); }
+  catch(_){ try{server.disconnect();}catch(e2){}
+    err.textContent="それはインソールではなかったようです。もう一度「"+(side==="left"?"左足":"右足")+"をつなぐ」を押し、一覧を開いたままインソールを踏んで、新しく出てくる機器を選んでください";
+    document.getElementById("st_"+side).textContent="未接続"; return; }
   const rx=await svc.getCharacteristic(RX), tx=await svc.getCharacteristic(TX);
   await tx.startNotifications();
   tx.addEventListener("characteristicvaluechanged",e=>feed(side,e.target.value));
