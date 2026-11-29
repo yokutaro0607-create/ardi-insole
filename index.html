@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>ardi 足裏ライブ（スマホ）</title>
+<style>
+ :root{--bg:#1b1a18;--card:#26241f;--ink:#efe9df;--sub:#b4afa2;--line:#3a372f;--accent:#d8a86a;}
+ *{box-sizing:border-box}
+ body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;text-align:center}
+ h1{font-size:18px;margin:12px 0 2px}
+ .lead{font-size:12px;color:var(--sub);margin:0 10px 6px}
+ .legend{display:flex;align-items:center;justify-content:center;gap:8px;font-size:11px;color:var(--sub);margin-bottom:6px}
+ .legend .bar{width:120px;height:9px;border-radius:5px;background:linear-gradient(90deg,rgb(60,200,90),rgb(230,220,40),rgb(230,30,30))}
+ .btns{display:flex;gap:8px;justify-content:center;margin:8px 10px}
+ button{flex:1;max-width:180px;font-size:15px;padding:11px 10px;border-radius:12px;border:1px solid var(--line);background:#2f2b24;color:var(--ink);cursor:pointer}
+ button:active{background:#3a352c}
+ button.on{background:#2a4a38;border-color:#3a7d5a}
+ #bal{max-width:440px;margin:8px auto 2px;padding:0 12px}
+ .balbar{height:16px;border-radius:9px;background:#3a3732;overflow:hidden;display:flex}
+ .balL{background:#6aa0d8;height:100%} .balR{background:var(--accent);height:100%}
+ .baltxt{font-size:12px;color:var(--sub);margin-top:3px;display:flex;justify-content:space-between}
+ .pair{display:flex;justify-content:center;gap:10px;margin-top:6px;flex-wrap:wrap}
+ .foot{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 6px 4px}
+ svg{width:42vw;max-width:180px;height:auto}
+ .lab{font-size:13px;color:var(--sub);margin-top:2px}
+ .st{font-size:11px;margin-top:1px;color:var(--sub)}
+ .outline{fill:#211f1b;stroke:#4a463c;stroke-width:1}
+ .cop{fill:#fff;stroke:#333;stroke-width:0.6}
+ .note{font-size:11px;color:var(--sub);margin:14px 12px 30px;line-height:1.7}
+ #err{color:#e58a7a;font-size:12px;margin:6px 12px}
+</style>
+</head>
+<body>
+<h1>ardi 足裏ライブ（スマホ）</h1>
+<p class="lead">スマホから直接インソールにつなぎます。踏んだところが緑→赤で広がります。</p>
+<div class="legend"><span>軽い</span><span class="bar"></span><span>強い</span></div>
+<div class="btns">
+ <button id="bL" onclick="connect('left')">左足をつなぐ</button>
+ <button id="bR" onclick="connect('right')">右足をつなぐ</button>
+</div>
+<div id="err"></div>
+<div id="bal"><div class="balbar"><div class="balL" id="balL" style="width:50%"></div><div class="balR" id="balR" style="width:50%"></div></div>
+<div class="baltxt"><span id="balLt">左 --%</span><span id="balRt">右 --%</span></div></div>
+<div class="pair">
+ <div class="foot" id="footLeft"></div>
+ <div class="foot" id="footRight"></div>
+</div>
+<div class="note">
+ ■ 使い方：インソールを踏んで起こす → 上の「左足をつなぐ／右足をつなぐ」を押す → 出てきた一覧から ardi_S_left / ardi_S_right を選ぶ。<br>
+ ■ <b>Android</b>：Chrome でこのページを開けばそのまま使えます。<br>
+ ■ <b>iPhone</b>：Safari は非対応。<b>Bluefy</b> というブラウザアプリでこのページを開いてください。<br>
+ ■ つながったのに光らないときは、一度しっかり足を離してから踏んでください（「踏んでいない状態」を基準にします）。
+</div>
+<script>
+const NUS="6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+const RX ="6e400002-b5a3-f393-e0a9-e50e24dcca9e";
+const TX ="6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+const CMD="measure start_realtime 100\r\n";
+const OUTLINE="M38,6 C18,8 8,30 9,62 C10,92 20,112 26,132 C31,150 24,170 22,196 C20,232 34,256 52,256 C72,256 82,236 80,206 C78,180 86,150 90,120 C94,84 96,46 84,24 C74,8 56,4 38,6 Z";
+const FW=100,FH=260,DECAY=0.997,DEAD=30;
+// s=センサー番号のグループ（どれか1つでも押されたら光る＝max）。かかと=s8-11、母趾球(内)=s1/2、小趾球(外)=s6/7。
+const ZONES=[
+ {s:[0,1], x:0.30,y:0.08,label:"母趾"},
+ {s:[1,2], x:0.28,y:0.28,label:"母趾球"},
+ {s:[4,5], x:0.52,y:0.30,label:"前足中央"},
+ {s:[6,7], x:0.74,y:0.36,label:"小趾球"},
+ {s:[8,10],x:0.42,y:0.84,label:"かかと内"},
+ {s:[9,11],x:0.60,y:0.82,label:"かかと外"},
+];
+const st={left:{dev:ZONES.map(_=>0),peaks:ZONES.map(_=>0),base:null,pkts:0,buf:new Uint8Array(0),conn:false},
+          right:{dev:ZONES.map(_=>0),peaks:ZONES.map(_=>0),base:null,pkts:0,buf:new Uint8Array(0),conn:false}};
+
+function footSvg(side){
+ const mirror=side==="left";
+ const tr=mirror?` transform="translate(${FW},0) scale(-1,1)"`:"";
+ let blobs="";
+ ZONES.forEach((z,i)=>{blobs+=`<circle class="blob" data-i="${i}" cx="${(z.x*FW).toFixed(1)}" cy="${(z.y*FH).toFixed(1)}" r="10" fill="#ffcf4d" fill-opacity="0"/>`;});
+ return `<svg viewBox="-4 -4 ${FW+8} ${FH+8}">`
+  +`<defs><clipPath id="clip_${side}"><path d="${OUTLINE}"${tr}/></clipPath>`
+  +`<filter id="blur_${side}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"/></filter></defs>`
+  +`<path class="outline" d="${OUTLINE}"${tr}/>`
+  +`<g id="g_${side}" clip-path="url(#clip_${side})"><g${tr} filter="url(#blur_${side})">${blobs}</g>`
+  +`<circle class="cop" cx="50" cy="50" r="6" opacity="0"${tr}/></g>`
+  +`<path class="outline" d="${OUTLINE}"${tr} fill="none"/></svg>`
+  +`<div class="lab">${mirror?"左足":"右足"}</div><div class="st" id="st_${side}">未接続</div>`;
+}
+document.getElementById("footLeft").innerHTML=footSvg("left");
+document.getElementById("footRight").innerHTML=footSvg("right");
+
+function heat(level){
+ level=Math.max(0,Math.min(1,level)); let r,g,b;
+ if(level<0.5){const t=level/0.5; r=Math.round(60+170*t); g=Math.round(200+20*t); b=Math.round(90-50*t);}
+ else{const t=(level-0.5)/0.5; r=230; g=Math.round(220-190*t); b=Math.round(40-10*t);}
+ return `rgb(${r},${g},${b})`;
+}
+function decodePressure(b){ // b:Uint8Array(188) → 12センサーの6サンプル平均
+ const sums=new Array(12).fill(0), vals=[];
+ for(let i=80;i<188;i+=3){vals.push((b[i]<<4)|(b[i+1]>>4)); vals.push(((b[i+1]&15)<<8)|b[i+2]);}
+ for(let s=0;s<6;s++)for(let k=0;k<12;k++)sums[k]+=vals[s*12+k];
+ return sums.map(x=>x/6);
+}
+function handle(side,frame){
+ const S=st[side]; const now=decodePressure(frame);
+ if(S.base===null){const m=Math.max(...now); S.base=new Array(12).fill(m);}
+ const raw=new Array(12);
+ for(let k=0;k<12;k++){S.base[k]=Math.max(S.base[k],now[k]); const d=S.base[k]-now[k]; raw[k]=d>DEAD?d:0;}
+ S.dev=ZONES.map(z=>Math.max(...z.s.map(k=>raw[k])));
+ S.pkts++;
+ draw(side);
+}
+function draw(side){
+ const S=st[side], g=document.getElementById("g_"+side); if(!g)return 0;
+ for(let i=0;i<ZONES.length;i++)S.peaks[i]=Math.max(S.peaks[i]*DECAY,S.dev[i]||0);
+ const top=Math.max(...S.peaks,1e-6); let tot=0,cx=0,cy=0;
+ g.querySelectorAll(".blob").forEach(bl=>{const i=+bl.dataset.i; const lv=Math.min(1,(S.dev[i]||0)/top);
+  bl.setAttribute("r",(10+lv*34).toFixed(1));
+  bl.setAttribute("fill",heat(lv)); bl.setAttribute("fill-opacity",(lv<0.04?0:Math.min(0.9,0.3+lv*0.6)).toFixed(2));
+  tot+=S.dev[i]||0; cx+=ZONES[i].x*FW*(S.dev[i]||0); cy+=ZONES[i].y*FH*(S.dev[i]||0);});
+ const cop=g.querySelector(".cop");
+ if(tot>top*0.3){cop.setAttribute("cx",(cx/tot).toFixed(1));cop.setAttribute("cy",(cy/tot).toFixed(1));cop.setAttribute("opacity",1);}
+ else cop.setAttribute("opacity",0);
+ updateBalance(); return tot;
+}
+function updateBalance(){
+ const tL=st.left.dev.reduce((a,b)=>a+b,0), tR=st.right.dev.reduce((a,b)=>a+b,0), s=tL+tR;
+ const pL=s>1?Math.round(tL/s*100):50;
+ document.getElementById("balL").style.width=pL+"%"; document.getElementById("balR").style.width=(100-pL)+"%";
+ document.getElementById("balLt").textContent="左 "+(s>1?pL:"--")+"%";
+ document.getElementById("balRt").textContent="右 "+(s>1?100-pL:"--")+"%";
+}
+// 受信バイトから188Bフレームを切り出す（a2 01 64 マーカーを offset+4 に探す）
+function feed(side,dv){
+ const S=st[side]; const inc=new Uint8Array(dv.buffer||dv);
+ const nb=new Uint8Array(S.buf.length+inc.length); nb.set(S.buf); nb.set(inc,S.buf.length); S.buf=nb;
+ let b=S.buf, i=0;
+ while(b.length-i>=188){
+  // マーカー探索
+  let m=-1;
+  for(let p=i+4;p<=b.length-3;p++){ if(b[p]===0xa2&&b[p+1]===0x01&&b[p+2]===0x64){m=p-4;break;} }
+  if(m<0){ i=Math.max(i,b.length-200); break; }
+  if(b.length-m<188){ i=m; break; }
+  handle(side,b.subarray(m,m+188)); i=m+188;
+ }
+ S.buf=b.subarray(i);
+}
+async function connect(side){
+ const err=document.getElementById("err"); err.textContent="";
+ if(!navigator.bluetooth){err.textContent="このブラウザはWeb Bluetooth非対応です（iPhoneはBluefyを使ってください）";return;}
+ try{
+  const dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:"ardi_S_"}],optionalServices:[NUS]});
+  const btn=document.getElementById(side==="left"?"bL":"bR");
+  document.getElementById("st_"+side).textContent="接続中…";
+  const server=await dev.gatt.connect();
+  const svc=await server.getPrimaryService(NUS);
+  const rx=await svc.getCharacteristic(RX), tx=await svc.getCharacteristic(TX);
+  await tx.startNotifications();
+  tx.addEventListener("characteristicvaluechanged",e=>feed(side,e.target.value));
+  await rx.writeValue(new TextEncoder().encode(CMD));
+  st[side].base=null; st[side].conn=true; btn.classList.add("on"); btn.textContent=(side==="left"?"左足":"右足")+" 接続中";
+  document.getElementById("st_"+side).textContent="接続中 "+(dev.name||"");
+  dev.addEventListener("gattserverdisconnected",()=>{st[side].conn=false; btn.classList.remove("on");
+    btn.textContent=(side==="left"?"左足":"右足")+"をつなぐ"; document.getElementById("st_"+side).textContent="切れました（もう一度つなぐ）";});
+ }catch(e){ err.textContent="つながりませんでした: "+(e.message||e); document.getElementById("st_"+side).textContent="未接続"; }
+}
+</script>
+</body>
+</html>
