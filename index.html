@@ -189,8 +189,8 @@ async function connect(side){
  if(!navigator.bluetooth){err.textContent="このブラウザはWeb Bluetooth非対応です（iPhoneはBluefyを使ってください）";return;}
  try{
   document.getElementById("st_"+side).textContent="さがしています…（一覧を開いたままインソールを踏んで起こす）";
-  // ardi は名前を電波に乗せないので近くの機器をすべて表示。選んだあとインソールか自動判定する。
-  const dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[NUS]});
+  // インソールは名前（ardi_S_left / ardi_S_right）を電波に出している。名前が ardi で始まる機器だけを一覧に出す＝候補は1〜2個だけ。
+  const dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:"ardi"}],optionalServices:[NUS]});
   document.getElementById("st_"+side).textContent="接続中…";
   const server=await dev.gatt.connect();
   let svc;
@@ -199,7 +199,15 @@ async function connect(side){
     err.textContent="それはインソールではなかったようです。もう一度試し、一覧を開いたままインソールを踏んで、新しく出てくる機器を選んでください";
     document.getElementById("st_"+side).textContent="未接続"; return; }
   await beginStream(dev,server,svc,side);
- }catch(e){ err.textContent="つながりませんでした: "+(e.message||e); document.getElementById("st_"+side).textContent="未接続"; }
+ }catch(e){
+   const nm=(e&&e.name)||"";
+   if(nm==="NotFoundError"){
+     err.textContent="一覧にインソールが出てきませんでした。① PCのBluetoothをオフにする（PCが先に握っていると出ません）② インソールを踏んで起こす ③ もう一度『つなぐ』を押す、の順でもう一度お試しください。";
+   }else{
+     err.textContent="つながりませんでした: "+(e.message||e);
+   }
+   document.getElementById("st_"+side).textContent="未接続";
+ }
 }
 
 // 一度つないだインソールは記憶される。次回はこのボタンで一覧を出さずに再接続。
