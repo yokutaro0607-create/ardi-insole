@@ -25,7 +25,8 @@
  svg{width:42vw;max-width:180px;height:auto}
  .lab{font-size:13px;color:var(--sub);margin-top:2px}
  .st{font-size:11px;margin-top:1px;color:var(--sub)}
- .outline{fill:#211f1b;stroke:#4a463c;stroke-width:1}
+ .outline{fill:#2b2823;stroke:#8f8678;stroke-width:1.4}
+ .mark{fill:var(--sub);opacity:.4}
  .cop{fill:#fff;stroke:#333;stroke-width:0.6}
  .note{font-size:11px;color:var(--sub);margin:14px 12px 30px;line-height:1.7}
  #err{color:#e58a7a;font-size:12px;margin:6px 12px}
@@ -74,15 +75,18 @@ const st={left:{dev:ZONES.map(_=>0),peaks:ZONES.map(_=>0),base:null,pkts:0,buf:n
 function footSvg(side){
  const mirror=side==="left";
  const tr=mirror?` transform="translate(${FW},0) scale(-1,1)"`:"";
- let blobs="";
- ZONES.forEach((z,i)=>{blobs+=`<circle class="blob" data-i="${i}" cx="${(z.x*FW).toFixed(1)}" cy="${(z.y*FH).toFixed(1)}" r="10" fill="#ffcf4d" fill-opacity="0"/>`;});
+ let blobs="",marks="";
+ ZONES.forEach((z,i)=>{const cx=(z.x*FW).toFixed(1),cy=(z.y*FH).toFixed(1);
+  blobs+=`<circle class="blob" data-i="${i}" cx="${cx}" cy="${cy}" r="10" fill="#ffcf4d" fill-opacity="0"/>`;
+  marks+=`<circle class="mark" cx="${cx}" cy="${cy}" r="3"/>`;});
  return `<svg viewBox="-4 -4 ${FW+8} ${FH+8}">`
   +`<defs><clipPath id="clip_${side}"><path d="${OUTLINE}"${tr}/></clipPath>`
   +`<filter id="blur_${side}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"/></filter></defs>`
   +`<path class="outline" d="${OUTLINE}"${tr}/>`
   +`<g id="g_${side}" clip-path="url(#clip_${side})"><g${tr} filter="url(#blur_${side})">${blobs}</g>`
   +`<circle class="cop" cx="50" cy="50" r="6" opacity="0"${tr}/></g>`
-  +`<path class="outline" d="${OUTLINE}"${tr} fill="none"/></svg>`
+  +`<path class="outline" d="${OUTLINE}"${tr} fill="none"/>`
+  +`<g${tr}>${marks}</g></svg>`
   +`<div class="lab">${mirror?"左足":"右足"}</div><div class="st" id="st_${side}">未接続</div>`;
 }
 document.getElementById("footLeft").innerHTML=footSvg("left");
