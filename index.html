@@ -16,10 +16,13 @@
  button{flex:1;max-width:180px;font-size:15px;padding:11px 10px;border-radius:12px;border:1px solid var(--line);background:#2f2b24;color:var(--ink);cursor:pointer}
  button:active{background:#3a352c}
  button.on{background:#2a4a38;border-color:#3a7d5a}
- #bal{max-width:440px;margin:8px auto 2px;padding:0 12px}
- .balbar{height:16px;border-radius:9px;background:#3a3732;overflow:hidden;display:flex}
- .balL{background:#6aa0d8;height:100%} .balR{background:var(--accent);height:100%}
- .baltxt{font-size:12px;color:var(--sub);margin-top:3px;display:flex;justify-content:space-between}
+ #meters{max-width:440px;margin:8px auto 2px;padding:0 12px;display:flex;flex-direction:column;gap:7px}
+ .mbar{position:relative;height:16px;border-radius:9px;background:#3a3732;overflow:hidden;display:flex}
+ .mA{height:100%;background:#6aa0d8;width:50%;transition:width .12s linear}
+ .mB{height:100%;background:var(--accent);width:50%;transition:width .12s linear}
+ .mid{position:absolute;left:50%;top:0;width:2px;height:100%;background:rgba(255,255,255,.4);transform:translateX(-1px)}
+ .mtxt{font-size:11px;color:var(--sub);margin-top:2px;display:flex;justify-content:space-between;align-items:center}
+ .mtxt b{font-weight:600;color:var(--ink);font-size:10.5px}
  .pair{display:flex;justify-content:center;gap:10px;margin-top:6px;flex-wrap:wrap}
  .foot{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 6px 4px}
  svg{width:42vw;max-width:180px;height:auto}
@@ -42,8 +45,14 @@
 </div>
 <div class="btns"><button id="bRe" onclick="reconnectSaved()" style="max-width:300px;background:#332f27">🔁 前回のインソールにつなぐ</button></div>
 <div id="err"></div>
-<div id="bal"><div class="balbar"><div class="balL" id="balL" style="width:50%"></div><div class="balR" id="balR" style="width:50%"></div></div>
-<div class="baltxt"><span id="balLt">左 --%</span><span id="balRt">右 --%</span></div></div>
+<div id="meters">
+ <div><div class="mbar"><div class="mA" id="lrA"></div><div class="mB" id="lrB"></div><i class="mid"></i></div>
+  <div class="mtxt"><span id="lrAt">左 --%</span><b>左右の強さ</b><span id="lrBt">右 --%</span></div></div>
+ <div><div class="mbar"><div class="mA" id="fbA"></div><div class="mB" id="fbB"></div><i class="mid"></i></div>
+  <div class="mtxt"><span id="fbAt">つま先 --%</span><b>前後（重心）</b><span id="fbBt">かかと --%</span></div></div>
+ <div><div class="mbar"><div class="mA" id="ioA"></div><div class="mB" id="ioB"></div><i class="mid"></i></div>
+  <div class="mtxt"><span id="ioAt">内 --%</span><b>内外（重心）</b><span id="ioBt">外 --%</span></div></div>
+</div>
 <div class="pair">
  <div class="foot" id="footLeft"></div>
  <div class="foot" id="footRight"></div>
@@ -128,12 +137,18 @@ function draw(side){
  else cop.setAttribute("opacity",0);
  updateBalance(); return tot;
 }
+// ゾーン番号: 0母趾 1母趾球 2前足中央 3小趾球 4かかと内 5かかと外
+const Z_FRONT=[0,1,2,3],Z_BACK=[4,5],Z_IN=[0,1,4],Z_OUT=[3,5];
+function sumZ(dev,idxs){let s=0;for(const i of idxs)s+=dev[i]||0;return s;}
+function setMeter(id,a,b,la,lb){const s=a+b,pa=s>1?Math.round(a/s*100):50;
+ document.getElementById(id+"A").style.width=pa+"%"; document.getElementById(id+"B").style.width=(100-pa)+"%";
+ document.getElementById(id+"At").textContent=la+" "+(s>1?pa:"--")+"%";
+ document.getElementById(id+"Bt").textContent=lb+" "+(s>1?100-pa:"--")+"%";}
 function updateBalance(){
- const tL=st.left.dev.reduce((a,b)=>a+b,0), tR=st.right.dev.reduce((a,b)=>a+b,0), s=tL+tR;
- const pL=s>1?Math.round(tL/s*100):50;
- document.getElementById("balL").style.width=pL+"%"; document.getElementById("balR").style.width=(100-pL)+"%";
- document.getElementById("balLt").textContent="左 "+(s>1?pL:"--")+"%";
- document.getElementById("balRt").textContent="右 "+(s>1?100-pL:"--")+"%";
+ const L=st.left.dev, R=st.right.dev;
+ setMeter("lr", L.reduce((a,b)=>a+b,0), R.reduce((a,b)=>a+b,0), "左","右");
+ setMeter("fb", sumZ(L,Z_FRONT)+sumZ(R,Z_FRONT), sumZ(L,Z_BACK)+sumZ(R,Z_BACK), "つま先","かかと");
+ setMeter("io", sumZ(L,Z_IN)+sumZ(R,Z_IN), sumZ(L,Z_OUT)+sumZ(R,Z_OUT), "内","外");
 }
 // 受信バイトから188Bフレームを切り出す（a2 01 64 マーカーを offset+4 に探す）
 function feed(side,dv){
