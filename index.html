@@ -148,7 +148,9 @@ async function connect(side){
  const err=document.getElementById("err"); err.textContent="";
  if(!navigator.bluetooth){err.textContent="このブラウザはWeb Bluetooth非対応です（iPhoneはBluefyを使ってください）";return;}
  try{
-  const dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:"ardi_S_"}],optionalServices:[NUS]});
+  document.getElementById("st_"+side).textContent="さがしています…（インソールを踏んで起こしてください）";
+  // 近くのBLE機器をすべて表示（名前が ardi_S_ でなくても出るように）。一覧から ardi を選ぶ。
+  const dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[NUS]});
   const btn=document.getElementById(side==="left"?"bL":"bR");
   document.getElementById("st_"+side).textContent="接続中…";
   const server=await dev.gatt.connect();
