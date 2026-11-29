@@ -40,6 +40,7 @@
  <button id="bL" onclick="connect('left')">左足をつなぐ</button>
  <button id="bR" onclick="connect('right')">右足をつなぐ</button>
 </div>
+<div class="btns"><button id="bRe" onclick="reconnectSaved()" style="max-width:300px;background:#332f27">🔁 前回のインソールにつなぐ</button></div>
 <div id="err"></div>
 <div id="bal"><div class="balbar"><div class="balL" id="balL" style="width:50%"></div><div class="balR" id="balR" style="width:50%"></div></div>
 <div class="baltxt"><span id="balLt">左 --%</span><span id="balRt">右 --%</span></div></div>
@@ -48,8 +49,9 @@
  <div class="foot" id="footRight"></div>
 </div>
 <div class="note">
- ■ 使い方：インソールを踏んで起こす → 上の「左足をつなぐ／右足をつなぐ」を押す → 出てきた一覧から ardi_S_left / ardi_S_right を選ぶ。<br>
- ■ <b>Android</b>：Chrome でこのページを開けばそのまま使えます。<br>
+ ■ <b>iPhoneで機器がたくさん出て選べないとき</b>：一覧を開いて2秒待つ（周りの機器が先に並ぶ）→ そこで<b>インソールをぐっと踏む</b>→ <b>新しく出てきた行</b>がインソールです。違う機器を選んでも「インソールではない」と出るだけなので、安心して試せます。左右は自動で見分けます。<br>
+ ■ <b>一度つなげば次からラク</b>：成功後は「🔁 前回のインソールにつなぐ」を押すだけ（一覧は出ません。踏んで起こしてから押す）。<br>
+ ■ <b>Android</b>：Chrome でこのページを開けば、名前（ardi_S_left など）で出るので簡単です。<br>
  ■ <b>iPhone</b>：Safari は非対応。<b>Bluefy</b> というブラウザアプリでこのページを開いてください。<br>
  ■ つながったのに光らないときは、一度しっかり足を離してから踏んでください（「踏んでいない状態」を基準にします）。
 </div>
@@ -148,6 +150,25 @@ function feed(side,dv){
  }
  S.buf=b.subarray(i);
 }
+// 機器名（ardi_S_left / ardi_S_right）から左右を判定。分からなければ押したボタンの側。
+function sideOf(dev,fallback){const n=(dev.name||"").toLowerCase();
+ if(n.indexOf("left")>=0)return "left"; if(n.indexOf("right")>=0)return "right"; return fallback;}
+
+// つながった機器からデータを流し始める（左右は名前で自動振り分け）
+async function beginStream(dev,server,svc,pressedSide){
+ const side=sideOf(dev,pressedSide);
+ const rx=await svc.getCharacteristic(RX), tx=await svc.getCharacteristic(TX);
+ await tx.startNotifications();
+ tx.addEventListener("characteristicvaluechanged",e=>feed(side,e.target.value));
+ await rx.writeValue(new TextEncoder().encode(CMD));
+ const btn=document.getElementById(side==="left"?"bL":"bR");
+ st[side].base=null; st[side].conn=true; btn.classList.add("on"); btn.textContent=(side==="left"?"左足":"右足")+" 接続中";
+ document.getElementById("st_"+side).textContent="つながりました："+(dev.name||"インソール");
+ dev.addEventListener("gattserverdisconnected",()=>{st[side].conn=false; btn.classList.remove("on");
+   btn.textContent=(side==="left"?"左足":"右足")+"をつなぐ"; document.getElementById("st_"+side).textContent="切れました（もう一度つなぐ）";});
+ return side;
+}
+
 async function connect(side){
  const err=document.getElementById("err"); err.textContent="";
  if(!navigator.bluetooth){err.textContent="このブラウザはWeb Bluetooth非対応です（iPhoneはBluefyを使ってください）";return;}
@@ -155,23 +176,36 @@ async function connect(side){
   document.getElementById("st_"+side).textContent="さがしています…（一覧を開いたままインソールを踏んで起こす）";
   // ardi は名前を電波に乗せないので近くの機器をすべて表示。選んだあとインソールか自動判定する。
   const dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[NUS]});
-  const btn=document.getElementById(side==="left"?"bL":"bR");
   document.getElementById("st_"+side).textContent="接続中…";
   const server=await dev.gatt.connect();
   let svc;
   try{ svc=await server.getPrimaryService(NUS); }
   catch(_){ try{server.disconnect();}catch(e2){}
-    err.textContent="それはインソールではなかったようです。もう一度「"+(side==="left"?"左足":"右足")+"をつなぐ」を押し、一覧を開いたままインソールを踏んで、新しく出てくる機器を選んでください";
+    err.textContent="それはインソールではなかったようです。もう一度試し、一覧を開いたままインソールを踏んで、新しく出てくる機器を選んでください";
     document.getElementById("st_"+side).textContent="未接続"; return; }
-  const rx=await svc.getCharacteristic(RX), tx=await svc.getCharacteristic(TX);
-  await tx.startNotifications();
-  tx.addEventListener("characteristicvaluechanged",e=>feed(side,e.target.value));
-  await rx.writeValue(new TextEncoder().encode(CMD));
-  st[side].base=null; st[side].conn=true; btn.classList.add("on"); btn.textContent=(side==="left"?"左足":"右足")+" 接続中";
-  document.getElementById("st_"+side).textContent="接続中 "+(dev.name||"");
-  dev.addEventListener("gattserverdisconnected",()=>{st[side].conn=false; btn.classList.remove("on");
-    btn.textContent=(side==="left"?"左足":"右足")+"をつなぐ"; document.getElementById("st_"+side).textContent="切れました（もう一度つなぐ）";});
+  await beginStream(dev,server,svc,side);
  }catch(e){ err.textContent="つながりませんでした: "+(e.message||e); document.getElementById("st_"+side).textContent="未接続"; }
+}
+
+// 一度つないだインソールは記憶される。次回はこのボタンで一覧を出さずに再接続。
+async function reconnectSaved(){
+ const err=document.getElementById("err"); err.textContent="";
+ const re=document.getElementById("bRe");
+ if(!navigator.bluetooth||!navigator.bluetooth.getDevices){
+  err.textContent="このブラウザは『前回の記憶』に未対応です。上の「左足／右足をつなぐ」から選んでください"; return; }
+ let devs=[]; try{ devs=await navigator.bluetooth.getDevices(); }catch(_){}
+ if(!devs.length){ err.textContent="まだ記憶にインソールがありません。まず上のボタンから一度つないでください"; return; }
+ re.textContent="再接続中…（インソールを踏んで起こす）";
+ let ok=0;
+ for(const dev of devs){
+  try{
+   const server=await dev.gatt.connect();
+   let svc; try{ svc=await server.getPrimaryService(NUS); }catch(_){ try{server.disconnect();}catch(e){} continue; }
+   await beginStream(dev,server,svc,"left"); ok++;
+  }catch(_){}
+ }
+ re.textContent="🔁 前回のインソールにつなぐ";
+ if(!ok) err.textContent="前回のインソールにつながりませんでした。踏んで起こしてから、もう一度押してください";
 }
 </script>
 </body>
