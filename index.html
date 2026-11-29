@@ -37,7 +37,7 @@
 </head>
 <body>
 <h1>ardi 足裏ライブ（スマホ）</h1>
-<p class="lead">スマホから直接インソールにつなぎます。踏んだところが緑→赤で広がります。</p>
+<p class="lead">スマホから直接インソールにつなぎます。踏んだところが緑→赤で広がります。<span style="opacity:.5;font-size:11px">（版 v3）</span></p>
 <div class="legend"><span>軽い</span><span class="bar"></span><span>強い</span></div>
 <div class="btns">
  <button id="bL" onclick="connect('left')">左足をつなぐ</button>
@@ -204,7 +204,7 @@ async function connect(side){
    if(nm==="NotFoundError"){
      err.textContent="一覧にインソールが出てきませんでした。① PCのBluetoothをオフにする（PCが先に握っていると出ません）② インソールを踏んで起こす ③ もう一度『つなぐ』を押す、の順でもう一度お試しください。";
    }else{
-     err.textContent="つながりませんでした: "+(e.message||e);
+     err.textContent="つながりませんでした［種類:"+(nm||"不明")+"］: "+(e.message||e);
    }
    document.getElementById("st_"+side).textContent="未接続";
  }
