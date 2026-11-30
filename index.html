@@ -37,14 +37,22 @@
 </head>
 <body>
 <h1>ardi 足裏ライブ（スマホ）</h1>
-<p class="lead">スマホから直接インソールにつなぎます。踏んだところが緑→赤で広がります。<span style="opacity:.5;font-size:11px">（版 v3）</span></p>
+<p class="lead">スマホから直接インソールにつなぎます。踏んだところが緑→赤で広がります。<span style="opacity:.5;font-size:11px">（版 v15）</span></p>
 <div class="legend"><span>軽い</span><span class="bar"></span><span>強い</span></div>
 <div class="btns">
  <button id="bL" onclick="connect('left')">左足をつなぐ</button>
  <button id="bR" onclick="connect('right')">右足をつなぐ</button>
 </div>
-<div class="btns"><button id="bRe" onclick="reconnectSaved()" style="max-width:300px;background:#332f27">🔁 前回のインソールにつなぐ</button></div>
+<div class="btns"><button id="bAuto" onclick="autoFind()" style="max-width:360px;background:#2a3a4a">🔍 iPhoneをインソールの上に置いて自動でつなぐ</button></div>
+<div class="btns" style="margin-top:0"><button onclick="connect('left','all')" style="font-size:12px;padding:7px;background:#24221d">出ないとき：全部出す（左）</button><button onclick="connect('right','all')" style="font-size:12px;padding:7px;background:#24221d">出ないとき：全部出す（右）</button></div>
+<div class="btns"><button id="bRe" onclick="reconnectSaved(false)" style="max-width:300px;background:#332f27">🔁 前回のインソールにつなぐ</button></div>
 <div id="err"></div>
+<div class="btns">
+ <button id="bRec" onclick="toggleRec()" style="max-width:180px">⏺ 記録を始める</button>
+ <button id="bSave" onclick="saveCsv()" style="max-width:180px">💾 CSVを保存</button>
+</div>
+<div class="st" id="recSt">記録していません</div>
+<div class="st" id="gapSt" style="color:#e5b07a"></div>
 <div id="meters">
  <div><div class="mbar"><div class="mA" id="lrA"></div><div class="mB" id="lrB"></div><i class="mid"></i></div>
   <div class="mtxt"><span id="lrAt">左 --%</span><b>左右の強さ</b><span id="lrBt">右 --%</span></div></div>
@@ -58,16 +66,30 @@
  <div class="foot" id="footRight"></div>
 </div>
 <div class="note">
- ■ <b>iPhoneで機器がたくさん出て選べないとき</b>：一覧を開いて2秒待つ（周りの機器が先に並ぶ）→ そこで<b>インソールをぐっと踏む</b>→ <b>新しく出てきた行</b>がインソールです。違う機器を選んでも「インソールではない」と出るだけなので、安心して試せます。左右は自動で見分けます。<br>
+ ■ <b>★iPhoneで一覧が空のとき</b>：インソールが <b>iPhone本体に登録されたまま</b>だと電波を止めるので見えません。「設定→Bluetooth」の「自分のデバイス」に ardi_S_left / ardi_S_right があれば、それぞれ ⓘ →「このデバイスの登録を解除」。nRF Connect などほかのアプリも閉じる。<br>
+ ■ <b>iPhone（Bluefy）</b>：「左足／右足をつなぐ」は<b>インソールだけ</b>を一覧に出します。<b>空のときは、インソールが寝ているか、ほかの機器（PC・公式アプリ）につながったまま</b>です。① 公式アプリを完全に閉じる ② iPhoneの「設定→Bluetooth」で ardi が「接続済み」なら ⓘ→「このデバイスの登録を解除」③ インソールを何度か踏む、のあとにもう一度。それでも空なら「出ないとき：全部出す」→ <b>左は BB064D53…、右は 50015DA1… で始まる行</b>（このiPhoneでの番号）か、ardi_S_ の行を選ぶ。違う機器を選んでも「インソールではない」と出るだけです<br>
  ■ <b>一度つなげば次からラク</b>：成功後は「🔁 前回のインソールにつなぐ」を押すだけ（一覧は出ません。踏んで起こしてから押す）。<br>
  ■ <b>Android</b>：Chrome でこのページを開けば、名前（ardi_S_left など）で出るので簡単です。<br>
  ■ <b>iPhone</b>：Safari は非対応。<b>Bluefy</b> というブラウザアプリでこのページを開いてください。<br>
- ■ つながったのに光らないときは、一度しっかり足を離してから踏んでください（「踏んでいない状態」を基準にします）。
+ ■ つながったのに光らないときは、一度しっかり足を離してから踏んでください（「踏んでいない状態」を基準にします）。<br>
+ ■ <b>記録</b>：「⏺ 記録を始める」で PC版と同じ形（epoch_ms,side,6ゾーン,s0〜s11）をスマホの中に貯めます。ページを閉じても消えません。「💾 CSVを保存」でファイルにします。1秒に100行（PC版と同じ形）。記録中は<b>Bluefyを開いたまま・画面をつけたまま</b>にしてください（画面が消える／別のアプリに切り替えると止まり、抜けた所を画面に出します）。
 </div>
+<details style="max-width:440px;margin:0 auto 30px;text-align:left;font-size:12px;color:var(--sub)">
+ <summary style="cursor:pointer;text-align:center">🔧 うまくつながらないときの診断（結果をコピーして送ってください）</summary>
+ <div class="btns" style="flex-wrap:wrap">
+  <button onclick="diag('name')">①名前で絞る</button>
+  <button onclick="diag('svc')">②サービスで絞る</button>
+  <button onclick="diag('all')">③すべて表示</button>
+  <button onclick="diagScan()">④電波を15秒聞く</button>
+  <button onclick="copyLog()">📋 結果をコピー</button>
+ </div>
+ <pre id="dlog" style="white-space:pre-wrap;word-break:break-all;background:#111;padding:8px;border-radius:8px;min-height:40px"></pre>
+</details>
 <script>
 const NUS="6e400001-b5a3-f393-e0a9-e50e24dcca9e";
 const RX ="6e400002-b5a3-f393-e0a9-e50e24dcca9e";
 const TX ="6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+const SMP="8d53dc1d-1db7-4cd3-868b-8a527460aa84"; // インソールが電波に載せている McuMgr の番号（nRF Connect で確認 11/30）
 const CMD="measure start_realtime 100\r\n";
 const OUTLINE="M38,6 C18,8 8,30 9,62 C10,92 20,112 26,132 C31,150 24,170 22,196 C20,232 34,256 52,256 C72,256 82,236 80,206 C78,180 86,150 90,120 C94,84 96,46 84,24 C74,8 56,4 38,6 Z";
 const FW=100,FH=260,DECAY=0.997,DEAD=30;
@@ -86,21 +108,24 @@ const st={left:{dev:ZONES.map(_=>0),peaks:ZONES.map(_=>0),base:null,pkts:0,buf:n
 function footSvg(side){
  const mirror=side==="left";
  const tr=mirror?` transform="translate(${FW},0) scale(-1,1)"`:"";
- let blobs="",marks="";
+ let blobs="",marks="",grads="";
  ZONES.forEach((z,i)=>{const cx=(z.x*FW).toFixed(1),cy=(z.y*FH).toFixed(1);
-  blobs+=`<circle class="blob" data-i="${i}" cx="${cx}" cy="${cy}" r="10" fill="#ffcf4d" fill-opacity="0"/>`;
+  grads+=`<radialGradient id="rg_${side}_${i}"><stop offset="0" stop-color="#ffcf4d" stop-opacity="0.95"/><stop offset="0.55" stop-color="#ffcf4d" stop-opacity="0.6"/><stop offset="1" stop-color="#ffcf4d" stop-opacity="0"/></radialGradient>`;
+  blobs+=`<circle class="blob" data-i="${i}" cx="${cx}" cy="${cy}" r="10" fill="url(#rg_${side}_${i})" opacity="0"/>`;
   marks+=`<circle class="mark" cx="${cx}" cy="${cy}" r="3"/>`;});
  return `<svg viewBox="-4 -4 ${FW+8} ${FH+8}">`
   +`<defs><clipPath id="clip_${side}"><path d="${OUTLINE}"${tr}/></clipPath>`
-  +`<filter id="blur_${side}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="7"/></filter></defs>`
+  +grads+`</defs>`
   +`<path class="outline" d="${OUTLINE}"${tr}/>`
-  +`<g id="g_${side}" clip-path="url(#clip_${side})"><g${tr} filter="url(#blur_${side})">${blobs}</g>`
+  +`<g id="g_${side}" clip-path="url(#clip_${side})"><g${tr}>${blobs}</g>`
   +`<circle class="cop" cx="50" cy="50" r="6" opacity="0"${tr}/></g>`
-  +`<path class="outline" d="${OUTLINE}"${tr} fill="none"/>`
+  +`<path class="outline" d="${OUTLINE}"${tr} style="fill:none"/>`
   +`<g${tr}>${marks}</g></svg>`
   +`<div class="lab">${mirror?"左足":"右足"}</div><div class="st" id="st_${side}">未接続</div>`;
 }
 document.getElementById("footLeft").innerHTML=footSvg("left");
+// 電波を聞く機能（requestLEScan）が無いブラウザ（Bluefyなど）では、使えない自動ボタンを出さない
+if(!(navigator.bluetooth&&navigator.bluetooth.requestLEScan)){const ab=document.getElementById("bAuto"); if(ab) ab.parentNode.style.display="none";}
 document.getElementById("footRight").innerHTML=footSvg("right");
 
 function heat(level){
@@ -109,28 +134,52 @@ function heat(level){
  else{const t=(level-0.5)/0.5; r=230; g=Math.round(220-190*t); b=Math.round(40-10*t);}
  return `rgb(${r},${g},${b})`;
 }
-function decodePressure(b){ // b:Uint8Array(188) → 12センサーの6サンプル平均
- const sums=new Array(12).fill(0), vals=[];
+function decodeSamples(b){ // b:Uint8Array(188) → 6サンプル×12センサー（1サンプル＝10ms・古い順）
+ const vals=[];
  for(let i=80;i<188;i+=3){vals.push((b[i]<<4)|(b[i+1]>>4)); vals.push(((b[i+1]&15)<<8)|b[i+2]);}
- for(let s=0;s<6;s++)for(let k=0;k<12;k++)sums[k]+=vals[s*12+k];
+ const out=[]; for(let s=0;s<6;s++) out.push(vals.slice(s*12,s*12+12)); return out;
+}
+function decodePressure(b){ // 12センサーの6サンプル平均（表示用）
+ const ss=decodeSamples(b), sums=new Array(12).fill(0);
+ for(const v of ss) for(let k=0;k<12;k++) sums[k]+=v[k];
  return sums.map(x=>x/6);
 }
+const GAP={list:[],hiddenAt:0};
 function handle(side,frame){
- const S=st[side]; const now=decodePressure(frame);
- if(S.base===null){const m=Math.max(...now); S.base=new Array(12).fill(m);}
- const raw=new Array(12);
- for(let k=0;k<12;k++){S.base[k]=Math.max(S.base[k],now[k]); const d=S.base[k]-now[k]; raw[k]=d>DEAD?d:0;}
- S.dev=ZONES.map(z=>Math.max(...z.s.map(k=>raw[k])));
+ const S=st[side], t=Date.now(), samples=decodeSamples(frame);
+ if(S.base===null){let m=0; for(const v of samples) m=Math.max(m,...v); S.base=new Array(12).fill(m);}
+ // 記録の抜け（1秒以上データが来なかった）を覚える
+ if(REC.on&&S.lastT&&t-S.lastT>1000){ GAP.list.push((side==="left"?"左":"右")+" "+fmtT(S.lastT)+"〜"+fmtT(t)+"（"+((t-S.lastT)/1000).toFixed(1)+"秒）"); showGaps(); }
+ S.lastT=t;
+ const sums=new Array(12).fill(0);
+ samples.forEach((v,si)=>{
+  const raw=new Array(12);
+  for(let k=0;k<12;k++){S.base[k]=Math.max(S.base[k],v[k]); const d=S.base[k]-v[k]; raw[k]=d>DEAD?d:0; sums[k]+=raw[k];}
+  if(REC.on){ const dev=ZONES.map(z=>Math.max(...z.s.map(k=>raw[k])));
+   REC.rows.push((t-(5-si)*10)+","+side+","+dev.map(Math.round).join(",")+","+raw.map(Math.round).join(",")); REC.n++; }
+ });
+ const avg=sums.map(x=>x/6);
+ S.dev=ZONES.map(z=>Math.max(...z.s.map(k=>avg[k])));
  S.pkts++;
  draw(side);
 }
+function fmtT(ms){const d=new Date(ms); return pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds());}
+function showGaps(){ const el=document.getElementById("gapSt"); if(!el)return;
+ el.textContent=GAP.list.length?("⚠ 記録が抜けた所："+GAP.list.slice(-4).join("／")+(GAP.list.length>4?"（ほか"+(GAP.list.length-4)+"件）":"")):""; }
+document.addEventListener("visibilitychange",()=>{
+ if(!REC.on)return;
+ if(document.visibilityState==="hidden") GAP.hiddenAt=Date.now();
+ else if(GAP.hiddenAt){ const s=((Date.now()-GAP.hiddenAt)/1000).toFixed(0); GAP.hiddenAt=0;
+  alert("画面が消えていた約"+s+"秒は、記録できていません（iPhoneは画面が消えるとページを止めます）。記録中は画面をつけたままにしてください"); }
+});
 function draw(side){
  const S=st[side], g=document.getElementById("g_"+side); if(!g)return 0;
  for(let i=0;i<ZONES.length;i++)S.peaks[i]=Math.max(S.peaks[i]*DECAY,S.dev[i]||0);
  const top=Math.max(...S.peaks,1e-6); let tot=0,cx=0,cy=0;
  g.querySelectorAll(".blob").forEach(bl=>{const i=+bl.dataset.i; const lv=Math.min(1,(S.dev[i]||0)/top);
-  bl.setAttribute("r",(10+lv*34).toFixed(1));
-  bl.setAttribute("fill",heat(lv)); bl.setAttribute("fill-opacity",(lv<0.04?0:Math.min(0.9,0.3+lv*0.6)).toFixed(2));
+  bl.setAttribute("r",(14+lv*34).toFixed(1)); const col=heat(lv);
+  document.querySelectorAll("#rg_"+side+"_"+i+" stop").forEach(sp=>sp.setAttribute("stop-color",col));
+  bl.setAttribute("opacity",(lv<0.04?0:Math.min(1,0.45+lv*0.55)).toFixed(2));
   tot+=S.dev[i]||0; cx+=ZONES[i].x*FW*(S.dev[i]||0); cy+=ZONES[i].y*FH*(S.dev[i]||0);});
  const cop=g.querySelector(".cop");
  if(tot>top*0.3){cop.setAttribute("cx",(cx/tot).toFixed(1));cop.setAttribute("cy",(cy/tot).toFixed(1));cop.setAttribute("opacity",1);}
@@ -169,67 +218,226 @@ function feed(side,dv){
 function sideOf(dev,fallback){const n=(dev.name||"").toLowerCase();
  if(n.indexOf("left")>=0)return "left"; if(n.indexOf("right")>=0)return "right"; return fallback;}
 
-// つながった機器からデータを流し始める（左右は名前で自動振り分け）
-async function beginStream(dev,server,svc,pressedSide){
- const side=sideOf(dev,pressedSide);
+// つながった機器からデータを流し始める（左右は名前で自動振り分け）。切れたら自動でつなぎ直す。
+const IS_IOS=/iPhone|iPad|iPod|Bluefy/i.test(navigator.userAgent);
+async function startOn(dev,svc,side){
  const rx=await svc.getCharacteristic(RX), tx=await svc.getCharacteristic(TX);
  await tx.startNotifications();
- tx.addEventListener("characteristicvaluechanged",e=>feed(side,e.target.value));
+ tx.addEventListener("characteristicvaluechanged",e=>feed(dev._ardiSide,e.target.value));
  await rx.writeValue(new TextEncoder().encode(CMD));
+}
+async function beginStream(dev,server,svc,pressedSide){
+ const side=sideOf(dev,pressedSide); dev._ardiSide=side;
+ await startOn(dev,svc,side);
  const btn=document.getElementById(side==="left"?"bL":"bR");
+ const stEl=document.getElementById("st_"+side);
  st[side].base=null; st[side].conn=true; btn.classList.add("on"); btn.textContent=(side==="left"?"左足":"右足")+" 接続中";
- document.getElementById("st_"+side).textContent="つながりました："+(dev.name||"インソール");
- dev.addEventListener("gattserverdisconnected",()=>{st[side].conn=false; btn.classList.remove("on");
-   btn.textContent=(side==="left"?"左足":"右足")+"をつなぐ"; document.getElementById("st_"+side).textContent="切れました（もう一度つなぐ）";});
+ stEl.textContent="つながりました："+(dev.name||"インソール");
+ keepAwake();
+ if(!dev._ardiDisc){dev._ardiDisc=true;
+  dev.addEventListener("gattserverdisconnected",async()=>{
+   st[side].conn=false; btn.classList.remove("on");
+   for(let n=1;n<=30&&!st[side].conn;n++){ // 自動でつなぎ直す（約5分まで）
+    stEl.textContent="切れました。つなぎ直しています…("+n+"回目)"; await new Promise(r=>setTimeout(r,Math.min(10000,1000*n)));
+    try{const s2=await dev.gatt.connect(); const v2=await s2.getPrimaryService(NUS); await startOn(dev,v2,side);
+     st[side].base=null; st[side].conn=true; btn.classList.add("on"); stEl.textContent="つなぎ直しました："+(dev.name||"インソール"); return;}catch(_){}
+   }
+   btn.textContent=(side==="left"?"左足":"右足")+"をつなぐ"; stEl.textContent="切れました（踏んで起こしてから、もう一度つなぐ）";
+  });}
  return side;
 }
 
-async function connect(side){
+// 一覧の出し方。Bluefy（iPhone）は namePrefix で絞ると一覧を開かずに「2」で止まる＝iPhoneは全部表示にする。
+function requestOpts(mode){
+ if(mode==="all") return {acceptAllDevices:true,optionalServices:[NUS]};
+ // iPhone（Bluefy）は名前で絞る（Bluefy は番号での絞り込みを無視して全部出すため・11/30 施主の画面で確認）。それ以外は名前で絞る。
+ return IS_IOS?{filters:[{namePrefix:"ardi"}],optionalServices:[NUS,SMP]}:{filters:[{namePrefix:"ardi"}],optionalServices:[NUS]};
+}
+async function connect(side,mode){
  const err=document.getElementById("err"); err.textContent="";
  if(!navigator.bluetooth){err.textContent="このブラウザはWeb Bluetooth非対応です（iPhoneはBluefyを使ってください）";return;}
  try{
   document.getElementById("st_"+side).textContent="さがしています…（一覧を開いたままインソールを踏んで起こす）";
-  // インソールは名前（ardi_S_left / ardi_S_right）を電波に出している。名前が ardi で始まる機器だけを一覧に出す＝候補は1〜2個だけ。
-  const dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:"ardi"}],optionalServices:[NUS]});
+  const dev=await navigator.bluetooth.requestDevice(requestOpts(mode));
   document.getElementById("st_"+side).textContent="接続中…";
   const server=await dev.gatt.connect();
   let svc;
   try{ svc=await server.getPrimaryService(NUS); }
   catch(_){ try{server.disconnect();}catch(e2){}
-    err.textContent="それはインソールではなかったようです。もう一度試し、一覧を開いたままインソールを踏んで、新しく出てくる機器を選んでください";
+    err.textContent="それはインソールではなかったようです（"+(dev.name||"名前なし")+"）。もう一度試し、一覧を開いたままインソールを踏んで、新しく出てくる機器を選んでください";
     document.getElementById("st_"+side).textContent="未接続"; return; }
   await beginStream(dev,server,svc,side);
  }catch(e){
    const nm=(e&&e.name)||"";
-   if(nm==="NotFoundError"){
-     err.textContent="一覧にインソールが出てきませんでした。① PCのBluetoothをオフにする（PCが先に握っていると出ません）② インソールを踏んで起こす ③ もう一度『つなぐ』を押す、の順でもう一度お試しください。";
+   if(nm==="NotFoundError"||typeof e==="number"){
+     err.textContent="一覧で選ばれませんでした（または一覧にインソールが出ませんでした）。一度つないだことがあるなら「🔁 前回のインソールにつなぐ」を押してください（つながったままだと一覧には出ません）。初めてなら ① PC・nRF Connect・公式アプリを切る ② インソールを押して起こす ③ もう一度『つなぐ』を押す。";
    }else{
-     err.textContent="つながりませんでした［種類:"+(nm||"不明")+"］: "+(e.message||e);
+     err.textContent="つながりませんでした［種類:"+(nm||typeof e)+"］: "+((e&&e.message)||String(e))+"（下の🔧診断の結果を送ってください）";
    }
    document.getElementById("st_"+side).textContent="未接続";
  }
 }
 
+// ── 一覧を使わずに、電波を聞いてインソールを自動で見つけてつなぐ（requestLEScan が使えるブラウザだけ）
+// このiPhoneでのインソールの番号（iPhoneの通信記録より。左 BB064D53… 右 50015DA1…）
+const KNOWN_IDS={"BB064D53":"left","50015DA1":"right"};
+function idSide(id){id=(id||"").toUpperCase(); for(const k in KNOWN_IDS) if(id.startsWith(k)) return KNOWN_IDS[k]; return "";}
+async function autoFind(){
+ const err=document.getElementById("err"), b=document.getElementById("bAuto"); err.textContent="";
+ if(!navigator.bluetooth){err.textContent="このブラウザはWeb Bluetooth非対応です（iPhoneはBluefyを使ってください）";return;}
+ if(!navigator.bluetooth.requestLEScan){err.textContent="このブラウザは自動でさがす機能がありません。上の『左足をつなぐ』を使ってください";return;}
+ const seen={}; let scan=null, ads=0;
+ const on=ev=>{ ads++;
+  const d=ev.device, id=d.id;
+  const nm=ev.name||d.name||""; const u=(ev.uuids||[]).join(" ").toLowerCase();
+  const r=(typeof ev.rssi==="number")?ev.rssi:-127;
+  if(!seen[id]) seen[id]={d,nm,u,rssi:r,n:0};
+  const S=seen[id]; S.n++; if(nm)S.nm=nm; if(u)S.u=u; if(r>S.rssi)S.rssi=r;
+  S.hit=/ardi/i.test(S.nm)||S.u.indexOf("6e400001")>=0||!!idSide(id);
+ };
+ // 1) 12秒聞く（このあいだ iPhone をインソールの真上に置き、何度か踏む）
+ try{
+  navigator.bluetooth.addEventListener("advertisementreceived",on);
+  scan=await navigator.bluetooth.requestLEScan({acceptAllAdvertisements:true});
+  for(let t=12;t>0;t--){ b.textContent="🔍 聞いています… あと"+t+"秒（iPhoneをインソールの上に置いて踏む）・機器 "+Object.keys(seen).length+"台"; await new Promise(r=>setTimeout(r,1000)); }
+ }catch(e){ err.textContent="自動でさがせませんでした［"+((e&&e.name)||"")+"］"+((e&&e.message)||e); }
+ try{ if(scan) scan.stop(); }catch(_){}
+ navigator.bluetooth.removeEventListener("advertisementreceived",on);
+ if(err.textContent){ b.textContent="🔍 一覧を使わずに自動でさがしてつなぐ"; return; }
+ const all=Object.values(seen);
+ if(!all.length){ b.textContent="🔍 一覧を使わずに自動でさがしてつなぐ";
+  err.textContent="12秒のあいだ、機器の電波が1つも届きませんでした（受け取った回数 "+ads+"）。Bluefy の電波を聞く機能が動いていません。iPhoneの「設定→Bluefy→Bluetooth」がオンか確かめてください"; return; }
+ // 2) 見分けられた機器 → 強く聞こえる順（＝近い順）に、インソールかどうかをつないで確かめる
+ const cand=all.filter(s=>s.hit).concat(all.filter(s=>!s.hit&&s.rssi>-75).sort((a,c)=>c.rssi-a.rssi).slice(0,6));
+ let ok=0, tried=0;
+ for(const s of cand){
+  if(st.left.conn&&st.right.conn) break;
+  tried++; b.textContent="🔌 近い順に確かめています… "+tried+"/"+cand.length+"（強さ "+s.rssi+"）";
+  try{
+   const server=await Promise.race([s.d.gatt.connect(), new Promise((_,ng)=>setTimeout(()=>ng(new Error("時間切れ")),8000))]);
+   let svc; try{ svc=await server.getPrimaryService(NUS); }catch(_){ try{server.disconnect();}catch(e){} continue; }
+   const side=/left/i.test(s.d.name||s.nm)?"left":/right/i.test(s.d.name||s.nm)?"right":(idSide(s.d.id)||(st.left.conn?"right":"left"));
+   await beginStream(s.d,server,svc,side); ok++;
+  }catch(_){ try{s.d.gatt.disconnect();}catch(e){} }
+ }
+ b.textContent="🔍 一覧を使わずに自動でさがしてつなぐ";
+ const top=all.slice().sort((a,c)=>c.rssi-a.rssi).slice(0,3).map(s=>(s.nm||s.d.id.slice(0,8))+"("+s.rssi+")").join("、");
+ if(!ok) err.textContent="インソールが見つかりませんでした。聞こえた機器 "+all.length+"台・近くで強い機器 "+cand.length+"台を確かめた。いちばん近い3台："+top+"。インソールが寝ているか、ほかの機器（PC・公式アプリ）につながったままです。";
+ else if(!(st.left.conn&&st.right.conn)) err.textContent="片足だけつながりました。もう片足の上に iPhone を置いて踏み、もう一度押してください";
+}
+
+// ── 画面を消さない（対応していれば）
+let wakeLock=null;
+async function keepAwake(){
+ try{ if(navigator.bluetooth&&navigator.bluetooth.setScreenDimEnabled) navigator.bluetooth.setScreenDimEnabled(false); }catch(_){} // Bluefy：画面を自動で消さない
+ try{ if(navigator.wakeLock&&!wakeLock){ wakeLock=await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release",()=>{wakeLock=null;}); } }catch(_){}
+}
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"&&(st.left.conn||st.right.conn)) keepAwake(); });
+
+// ── 記録（スマホの中の IndexedDB に5秒ごとに貯める＝ページを閉じても残る）
+const HEAD="epoch_ms,side,"+ZONES.map(z=>z.label).join(",")+","+[...Array(12).keys()].map(k=>"s"+k).join(",");
+const REC={on:false,rows:[],n:0,start:0,sess:""};
+function idb(){return new Promise((ok,ng)=>{const r=indexedDB.open("ardi_rec",1);
+ r.onupgradeneeded=()=>{r.result.createObjectStore("chunks",{autoIncrement:true});}; r.onsuccess=()=>ok(r.result); r.onerror=()=>ng(r.error);});}
+async function idbAdd(sess,text){const db=await idb(); return new Promise((ok,ng)=>{const t=db.transaction("chunks","readwrite");
+ t.objectStore("chunks").add({sess,text}); t.oncomplete=()=>ok(); t.onerror=()=>ng(t.error);});}
+async function idbAll(){const db=await idb(); return new Promise((ok,ng)=>{const out=[]; const t=db.transaction("chunks","readonly");
+ const c=t.objectStore("chunks").openCursor(); c.onsuccess=()=>{const cur=c.result; if(cur){out.push(cur.value);cur.continue();}else ok(out);}; c.onerror=()=>ng(c.error);});}
+async function idbClear(){const db=await idb(); return new Promise(ok=>{const t=db.transaction("chunks","readwrite"); t.objectStore("chunks").clear(); t.oncomplete=()=>ok();});}
+async function flushRec(){ if(!REC.rows.length)return; const text=REC.rows.join("\n")+"\n"; REC.rows=[];
+ try{await idbAdd(REC.sess,text);}catch(e){document.getElementById("recSt").textContent="保存できませんでした: "+e;} }
+setInterval(()=>{ if(REC.on||REC.rows.length) flushRec();
+ if(REC.on){const m=Math.floor((Date.now()-REC.start)/60000);
+  document.getElementById("recSt").textContent="⏺ 記録中 "+Math.floor(m/60)+"時間"+(m%60)+"分・"+REC.n+"行（左"+(st.left.conn?"○":"×")+" 右"+(st.right.conn?"○":"×")+"）";}},5000);
+function pad(n){return String(n).padStart(2,"0");}
+function stamp(d){return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+"_"+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds());}
+async function toggleRec(){
+ const b=document.getElementById("bRec");
+ if(!REC.on){ REC.on=true; REC.n=0; REC.start=Date.now(); REC.sess="rec_"+stamp(new Date()); GAP.list=[]; showGaps(); b.textContent="⏹ 記録を止める"; b.classList.add("on"); keepAwake();
+   document.getElementById("recSt").textContent="⏺ 記録を始めました"; }
+ else{ REC.on=false; await flushRec(); b.textContent="⏺ 記録を始める"; b.classList.remove("on");
+   document.getElementById("recSt").textContent="止めました（"+REC.n+"行）。「💾 CSVを保存」でファイルにします"; }
+}
+async function saveCsv(){
+ await flushRec(); const all=await idbAll();
+ if(!all.length){alert("まだ記録がありません");return;}
+ const sessions=[...new Set(all.map(c=>c.sess))];
+ for(const s of sessions){
+  const blob=new Blob([HEAD+"\n",...all.filter(c=>c.sess===s).map(c=>c.text)],{type:"text/csv"});
+  const file=new File([blob],s+".csv",{type:"text/csv"});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){ try{await navigator.share({files:[file],title:s+".csv"});}catch(_){} }
+  else{ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=s+".csv"; document.body.appendChild(a); a.click(); a.remove(); }
+ }
+ if(!REC.on&&confirm("保存できましたか？「OK」でスマホの中の記録を消します（消さないなら「キャンセル」）")){ await idbClear(); document.getElementById("recSt").textContent="スマホの中の記録を消しました"; }
+}
+
+// ── 診断（Bluefyでどこで止まるかを確かめる）
+function dlog(s){const el=document.getElementById("dlog"); el.textContent+=s+"\n";}
+function errText(e){ if(e==null)return String(e);
+ return "name="+(e.name||"")+" message="+(e.message||"")+" code="+(e.code!==undefined?e.code:"")+" typeof="+(typeof e)+" str="+String(e); }
+async function diagHead(){
+ const el=document.getElementById("dlog"); if(el.textContent)return;
+ dlog("版 v15 / "+navigator.userAgent);
+ dlog("bluetooth="+!!navigator.bluetooth+" getDevices="+!!(navigator.bluetooth&&navigator.bluetooth.getDevices)+" requestLEScan="+!!(navigator.bluetooth&&navigator.bluetooth.requestLEScan)+" wakeLock="+!!navigator.wakeLock);
+ try{ if(navigator.bluetooth&&navigator.bluetooth.getAvailability) dlog("getAvailability="+await navigator.bluetooth.getAvailability()); }catch(e){dlog("getAvailability エラー "+errText(e));}
+}
+async function diag(kind){
+ await diagHead();
+ const opts={name:{filters:[{namePrefix:"ardi"}],optionalServices:[NUS]},
+             svc:{filters:[{services:[SMP]}],optionalServices:[NUS]},
+             all:{acceptAllDevices:true,optionalServices:[NUS]}}[kind];
+ const label={name:"①名前で絞る",svc:"②サービスで絞る",all:"③すべて表示"}[kind];
+ const t0=Date.now();
+ try{ const d=await navigator.bluetooth.requestDevice(opts);
+   dlog(label+"：選べた name="+JSON.stringify(d.name)+" id="+d.id+"（"+(Date.now()-t0)+"ms）");
+   try{const s=await d.gatt.connect(); const ok=await s.getPrimaryService(NUS).then(()=>true,()=>false); dlog("   接続OK・インソールのサービス="+(ok?"あり":"なし")); s.disconnect();}
+   catch(e){dlog("   接続エラー "+errText(e));}
+ }catch(e){ dlog(label+"：エラー（"+(Date.now()-t0)+"ms）"+errText(e)); }
+}
+async function diagScan(){
+ await diagHead();
+ if(!navigator.bluetooth||!navigator.bluetooth.requestLEScan){dlog("④このブラウザは電波を聞く機能（requestLEScan）がありません");return;}
+ const seen={};
+ const on=ev=>{const id=ev.device.id; const nm=ev.name||ev.device.name||""; const u=(ev.uuids||[]).join(" ");
+  if(!seen[id]){seen[id]={nm,u,rssi:ev.rssi,n:0};} seen[id].n++; if(nm)seen[id].nm=nm; if(u)seen[id].u=u;};
+ try{ navigator.bluetooth.addEventListener("advertisementreceived",on);
+  const scan=await navigator.bluetooth.requestLEScan({acceptAllAdvertisements:true});
+  dlog("④15秒聞いています…このあいだインソールを何度か踏んでください");
+  await new Promise(r=>setTimeout(r,15000)); scan.stop();
+ }catch(e){dlog("④エラー "+errText(e));}
+ navigator.bluetooth.removeEventListener("advertisementreceived",on);
+ const ids=Object.keys(seen);
+ const hit=ids.filter(i=>/ardi/i.test(seen[i].nm)||/6e400001/i.test(seen[i].u));
+ dlog("④聞こえた機器 "+ids.length+"台・うち ardi（名前かサービス）"+hit.length+"台");
+ hit.forEach(i=>dlog("   "+JSON.stringify(seen[i].nm)+" uuids="+seen[i].u+" rssi="+seen[i].rssi+" 回数="+seen[i].n));
+ dlog("   名前の付いた機器："+ids.filter(i=>seen[i].nm).length+"台");
+}
+async function copyLog(){const t=document.getElementById("dlog").textContent;
+ try{await navigator.clipboard.writeText(t); alert("コピーしました。LINEなどに貼り付けて送ってください");}catch(_){prompt("この文を長押しでコピーしてください",t);}}
 // 一度つないだインソールは記憶される。次回はこのボタンで一覧を出さずに再接続。
-async function reconnectSaved(){
- const err=document.getElementById("err"); err.textContent="";
+async function reconnectSaved(quiet){
+ const err=document.getElementById("err"); if(!quiet) err.textContent="";
  const re=document.getElementById("bRe");
  if(!navigator.bluetooth||!navigator.bluetooth.getDevices){
-  err.textContent="このブラウザは『前回の記憶』に未対応です。上の「左足／右足をつなぐ」から選んでください"; return; }
+  if(!quiet) err.textContent="このブラウザは『前回の記憶』に未対応です。上の「左足／右足をつなぐ」から選んでください"; return; }
  let devs=[]; try{ devs=await navigator.bluetooth.getDevices(); }catch(_){}
- if(!devs.length){ err.textContent="まだ記憶にインソールがありません。まず上のボタンから一度つないでください"; return; }
+ if(!devs.length){ if(!quiet) err.textContent="まだ記憶にインソールがありません。まず上のボタンから一度つないでください"; return; }
  re.textContent="再接続中…（インソールを踏んで起こす）";
- let ok=0;
+ let ok=0, last="";
  for(const dev of devs){
+  const want=sideOf(dev,"");
+  if(want&&st[want].conn){ok++;continue;} // もうつながっている足は飛ばす
   try{
-   const server=await dev.gatt.connect();
+   const server=await Promise.race([dev.gatt.connect(), new Promise((_,ng)=>setTimeout(()=>ng(new Error("時間切れ")),10000))]);
    let svc; try{ svc=await server.getPrimaryService(NUS); }catch(_){ try{server.disconnect();}catch(e){} continue; }
-   await beginStream(dev,server,svc,"left"); ok++;
-  }catch(_){}
+   await beginStream(dev,server,svc,want||(st.left.conn?"right":"left")); ok++;
+  }catch(e){ last=(dev.name||"")+" "+((e&&e.message)||String(e)); }
  }
  re.textContent="🔁 前回のインソールにつなぐ";
- if(!ok) err.textContent="前回のインソールにつながりませんでした。踏んで起こしてから、もう一度押してください";
+ if(!ok&&!quiet) err.textContent="前回のインソールにつながりませんでした（"+last+"）。インソールを押して起こしてから、もう一度押してください";
 }
+// ページを開いたら、覚えているインソールに自動でつなぎ直す（一覧は出ない）
+window.addEventListener("load",()=>{ setTimeout(()=>reconnectSaved(true),500); });
 </script>
 </body>
 </html>
